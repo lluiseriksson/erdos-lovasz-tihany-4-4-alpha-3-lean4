@@ -1,0 +1,52 @@
+name = "tihany"
+version = "0.1.0"
+defaultTargets = ["TihanyRamsey", "TihanyBookColoring", "TihanyNineAndFifteen"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.31.0"
+
+[[lean_lib]]
+name = "TihanyRamsey"
+
+[[lean_lib]]
+name = "TihanyBookColoring"
+
+[[lean_lib]]
+name = "TihanyNineAndFifteen"
+
+[[lean_lib]]
+name = "TihanyJoinSplit"
+
+[[lean_lib]]
+name = "GallaiEdmonds"
+
+[[lean_lib]]
+name = "GallaiCritical"
+
+
+[[lean_lib]]
+name = "TihanySmall"
+
+[[lean_lib]]
+name = "TihanyThirteen"
+
+[[lean_lib]]
+name = "TihanySeventeen"
+
+[[lean_lib]]
+name = "TihanyTen"
+
+[[lean_lib]]
+name = "TihanySixteen"
+
+[[lean_lib]]
+name = "TihanyDeg78"
+
+[[lean_lib]]
+name = "TihanyDeg6"
+
+
+[[lean_lib]]
+name = "PaleySharpness"

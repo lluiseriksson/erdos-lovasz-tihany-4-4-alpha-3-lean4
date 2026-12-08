@@ -1,0 +1,384 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,longtable}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=green!45!black,urlcolor=blue!65!black]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{conjecture}[theorem]{Conjecture}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\chiG}{\chi}
+\newcommand{\omegaG}{\omega}
+\newcommand{\alphaG}{\alpha}
+\newcommand{\QR}{\mathrm{QR}}
+\newcommand{\srg}{\mathrm{srg}}
+\newcommand{\code}[1]{\nolinkurl{#1}}
+
+\title{\vspace{-1.0em}\textbf{The Erd\H{o}s--Lov\'asz--Tihany Conjecture for $(4, 4)$ and $\alpha(G) \le 3$: An Unconditional Computer-Free Proof and End-to-End Lean~4 Formalization}}
+
+\author{
+  \textbf{Lluis Eriksson}\\[0.25em]
+  Independent Researcher, \"Ostersund, Sweden\\
+  \texttt{editor@airr.science}
+}
+
+\date{December 8, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+The Erd\H{o}s--Lov\'asz--Tihany Conjecture (1968; Erd\H{o}s Problem~\#628) asserts that every finite simple graph $G$ with $\chi(G) > \omega(G)$ and integers $s, t \ge 2$ satisfying $s + t = \chi(G) + 1$ admits a vertex partition $V(G) = A \sqcup B$ with $\chi(G[A]) \ge s$ and $\chi(G[B]) \ge t$. The smallest open case with $s, t \ge 3$ is $(s, t) = (4, 4)$, corresponding to $\chi(G) \ge 7$ and $\omega(G) \le 6$. While all pairs $(s, t)$ are settled for $\alpha(G) = 2$ (Balogh--Kostochka--Prince--Stiebitz~2009; Wang--Yu~2020), prior results for $\alpha(G) \ge 3$ required additional forbidden-hole hypotheses.
+
+We prove $(4, 4)$ unconditionally for every finite simple graph with $\alpha(G) \le 3$, with zero forbidden-hole assumptions, zero order exceptions, and zero computer case enumeration. Simultaneously, we establish the sharp chromatic ceiling $\chi(G) \le 6$ for every $(K_4, I_4)$-free graph, attained uniquely in order-extremality by the Paley graph $\QR(17)$ ($\chi(\QR(17)) = 6$). Our computer-free proof synthesizes four classical and structural pillars: (i)~a complete formalization of the Tutte--Berge formula, the Gallai--Edmonds factor-critical Hall barrier, and Gallai's 1963 theorem on $k$-critical graphs of order at most $2k - 2$ via Stehl\'ik's extreme-coloring method, settling all orders $n \le 12$ and $n = 13$ via join-splitting algebra; (ii)~small Ramsey reductions ($R(3,3) = 6$, $R(3,4) = 9$, $R(4,4) = 18$) confining the residual $K_4$-free problem to $n \in \{14, 15, 16, 17\}$; (iii)~a direct structural coloring of $(K_4, I_4)$-free graphs at $n = 17$ forcing $\srg(17, 8, 3, 4)$, identifying the neighborhood of every vertex with the Wagner graph $V_8 = C_8(1, 4)$, and constructing an explicit $6$-coloring from a bijection between edges of $N(v)$ and non-edges of $\overline{N}(v)$; and (iv)~a degree-stratified proof that every $(K_4, I_4)$-free graph on $10$ vertices is $4$-colorable (combining Lov\'asz's cherry lemma for $\Delta \le 4$ with exact $C_5$-clone and neighborhood-partition arguments for $\Delta \in \{5, 6, 7, 8\}$), which lifts in ten lines to $n = 13$ ($5$-colorable) and $n = 16$ ($6$-colorable).
+
+Every theorem in this paper—including the standalone infrastructure for Tutte--Berge, Gallai--Edmonds, Gallai~(1963), Ramsey numbers, Wagner $V_8$, and Paley $\QR(17)$ sharpness—is formally verified end-to-end in Lean~4.31.0 with Mathlib~v4.31.0 across $14$ modules (${\sim}14{,}700$ lines), with zero \code{sorry}, zero \code{native_decide}, zero compiler warnings, and strictly the standard Lean axioms \code{[propext, Classical.choice, Quot.sound]}. Companion repository: \url{https://github.com/lluiseriksson/erdos-lovasz-tihany-4-4-alpha-3-lean4} (tag \code{v1.0.0}).
+\end{abstract}
+
+\medskip
+\noindent\textbf{Keywords:} Erd\H{o}s--Lov\'asz--Tihany conjecture, Erd\H{o}s Problem \#628, graph coloring, $(K_4, I_4)$-free graphs, Gallai's theorem, Tutte--Berge formula, Wagner graph, Paley graph, Lean~4 formalization.
+
+\noindent\textbf{AI Assistance Disclosure:} Proof architecture, LaTeX exposition, and Lean~4.31.0 formalization were developed with Google Antigravity under Lluis Eriksson's direction; every mathematical claim in Theorems~\ref{thm:main-elt}--\ref{thm:paley} is mechanically verified by the Lean~4.31.0 kernel without external oracle calls or computational reflection.
+
+\section{Introduction}
+
+At the 1966 Tihany Colloquium on Graph Theory, Paul Erd\H{o}s~\cite{Erdos1968} posed a conjecture jointly attributed to Erd\H{o}s, Lov\'asz, and Tihany (catalogued as Erd\H{o}s Problem~\#628~\cite{BloomErdos628}):
+
+\begin{conjecture}[Erd\H{o}s--Lov\'asz--Tihany, 1968]\label{conj:elt}
+Let $G$ be a finite simple graph with $\chi(G) > \omega(G)$, and let $s, t \ge 2$ be integers such that $s + t = \chi(G) + 1$. Then $V(G)$ can be partitioned into two disjoint subsets $A$ and $B$ such that $\chi(G[A]) \ge s$ and $\chi(G[B]) \ge t$.
+\end{conjecture}
+
+When $G$ is splittable in this sense we say that $G$ is \emph{$(s, t)$-splittable}. Despite nearly six decades of work, Conjecture~\ref{conj:elt} remains wide open in general. Among fixed pairs $(s, t)$ without structural restrictions on $G$, the conjecture has been established only for $(2, 2)$ (elementary), $(2, 3)$ (elementary), $(2, 4)$ by Mozhan~\cite{Mozhan1987} and Stiebitz~\cite{Stiebitz1987}, $(3, 3)$ by Brown and Jung~\cite{BrownJung1969}, and $(3, 4)$ and $(3, 5)$ by Stiebitz~\cite{Stiebitz1988}. In particular,
+\[
+  (s, t) = (4, 4), \qquad \text{i.e., } \chi(G) \ge 7,\ \omega(G) \le 6,
+\]
+is the \emph{smallest open pair} with $s, t \ge 3$.
+
+A second major axis of progress restricts the independence number $\alpha(G)$. Balogh, Kostochka, Prince, and Stiebitz~\cite{BKPS2009} proved Conjecture~\ref{conj:elt} for all pairs $(s, t)$ whenever $\alpha(G) = 2$ (in fact for all quasi-line graphs), and Wang and Yu~\cite{WangYu2020} gave a streamlined structural refinement. Once $\alpha(G) = 3$, the problem becomes dramatically harder because $3$-element independent sets break the triangle-free complement structure that governs $\alpha(G) = 2$. Subsequent work by Song~\cite{Song2019,Song2022,Song2026} established substantial partial results for $\alpha(G) \ge 3$, but invariably under additional forbidden-induced-subgraph assumptions (such as excluding odd or even holes).
+
+The purpose of this paper is to remove all forbidden-hole hypotheses and all order exceptions for the first open pair $(4, 4)$ in the entire class $\alpha(G) \le 3$, via a purely conceptual, computer-free proof that is verified end-to-end in Lean~4.31.0.
+
+\begin{theorem}[Unconditional Erd\H{o}s--Lov\'asz--Tihany $(4, 4)$ for $\alpha(G) \le 3$]\label{thm:main-elt}
+Let $G$ be any finite simple graph with $\alpha(G) \le 3$, $\omega(G) \le 6$, and $\chi(G) \ge 7$. Then there exist disjoint vertex subsets $A, B \subseteq V(G)$ such that $\chi(G[A]) \ge 4$ and $\chi(G[B]) \ge 4$.
+\end{theorem}
+
+The heart of Theorem~\ref{thm:main-elt} is a sharp chromatic bound for $(K_4, I_4)$-free graphs that stands on its own as a clean extremal theorem:
+
+\begin{theorem}[Sharp Chromatic Ceiling for $(K_4, I_4)$-Free Graphs]\label{thm:k4i4}
+Every finite simple graph $G$ with $\omega(G) \le 3$ and $\alpha(G) \le 3$ satisfies $\chi(G) \le 6$. Moreover, this ceiling is exact:
+\[
+  \max\{\chi(G) : \omega(G) \le 3,\ \alpha(G) \le 3\} = 6,
+\]
+attained by the Paley graph $\QR(17)$ on $17$ vertices.
+\end{theorem}
+
+\begin{corollary}[Forced $K_4$ in $7$-Chromatic Graphs with $\alpha \le 3$]\label{cor:k4-forced}
+Every finite simple graph $G$ with $\alpha(G) \le 3$ and $\chi(G) \ge 7$ satisfies $\omega(G) \ge 4$.
+\end{corollary}
+
+In particular, Theorem~\ref{thm:k4i4} also implies immediately that every $(4, 5)$-instance with $\alpha(G) \le 3$ and $|V(G)| \ge 17$ is $(4, 5)$-splittable (remove a guaranteed $K_4$ to leave at least $13$ vertices with $\alpha \le 3$, forcing $\chi \ge \lceil 13/3 \rceil = 5$), illustrating how the $(K_4, I_4)$-free chromatic barrier unlocks higher $(4, t)$ pairs as well.
+
+\begin{remark}[Scope and Honesty]
+Theorems~\ref{thm:main-elt} and~\ref{thm:k4i4} resolve $(4, 4)$ unconditionally for all finite graphs with $\alpha(G) \le 3$ without any forbidden-hole restriction or computer enumeration. The general Erd\H{o}s--Lov\'asz--Tihany Conjecture~\ref{conj:elt} (arbitrary $\alpha(G)$ and arbitrary $(s, t)$) remains open.
+\end{remark}
+
+\section{Overview of the Proof Architecture}\label{sec:architecture}
+
+Let $G$ be a finite simple graph with $\alpha(G) \le 3$, $\omega(G) \le 6$, and $\chi(G) \ge 7$. The proof decomposes cleanly by order $n = |V(G)|$ into four distinct regimes, each governed by a completely different structural mechanism:
+
+\begin{enumerate}[label=\textbf{Regime \Roman*.}, leftmargin=*, itemsep=4pt]
+  \item \textbf{Large orders ($n \ge 18$) and $K_4$-rich medium orders ($n \ge 14$, $\omega(G) \ge 4$):}
+  Since $R(4, 4) = 18$~\cite{GreenwoodGleason1955} and $\alpha(G) \le 3$, every graph on $n \ge 18$ vertices contains a $K_4$. Whenever $n \ge 14$ and $G$ contains a $4$-clique $S$, removing $S$ leaves $|V \setminus S| = n - 4 \ge 10$ vertices with $\alpha(G[V \setminus S]) \le 3$. By the pigeonhole principle, any $3$-coloring of $G[V \setminus S]$ covers at most $3 \cdot 3 = 9 < 10$ vertices, so $\chi(G[V \setminus S]) \ge 4$ while $\chi(G[S]) = 4$. Thus $(S, V \setminus S)$ is a $(4, 4)$-split in five lines.
+
+  \item \textbf{Small orders ($n \le 12$) and the Gallai boundary ($n = 13$):}
+  Passing to a $7$-critical induced subgraph $H \subseteq G$ preserves $\alpha(H) \le 3$, $\omega(H) \le 6$, and $\chi(H) = 7$, and any $(4, 4)$-split of $H$ lifts trivially to $G$. By Gallai's Theorem (1963)~\cite{Gallai1963}, every $k$-critical graph on at most $2k - 2$ vertices has a disconnected complement, hence decomposes as a nontrivial join $H = H_1 + H_2$ with $\chi(H_1) + \chi(H_2) = k$. For $k = 7$, every order $n \le 12$ forces a join split into chromatic pairs $(3, 4)$, $(2, 5)$, or $(1, 6)$, each resolved structurally in Section~\ref{sec:gallai-small}. At the critical boundary $n = 13 = 2k - 1$, either $H$ is again a join or $\overline{H}$ is connected, in which case we prove directly that either $H$ splits or $\chi(H) \le 6$.
+
+  \item \textbf{Residual $K_4$-free graphs of orders $n \in \{14, 15\}$:}
+  If $n \ge 14$ and $G$ does not split by Regime~I, then $G$ must be $K_4$-free ($\omega(G) \le 3$). Elementary Book coloring bounds (Section~\ref{sec:book-15}) show that every $K_4$-free graph on $n \le 9$ vertices is $4$-colorable, hence—by repeatedly peeling $I_3$'s guaranteed by $R(4, 3) = 9$—every $K_4$-free graph on $n \le 12$ vertices is $5$-colorable and every $K_4$-free graph on $n \le 15$ vertices is $6$-colorable, contradicting $\chi(G) \ge 7$.
+
+  \item \textbf{The two deepest bottlenecks: $(K_4, I_4)$-free graphs at $n = 17$ and $n = 16$:}
+  By $R(4, 4) = 18$, the only remaining orders for a $(K_4, I_4)$-free graph are $n = 17$ and $n = 16$:
+  \begin{itemize}[leftmargin=1.5em]
+    \item At \textbf{$n = 17$} (Section~\ref{sec:seventeen}), $R(3, 4) = R(4, 3) = 9$ forces $G$ to be $8$-regular, and a double-counting / triangle-freeness analysis forces $G$ to be strongly regular with parameters $\srg(17, 8, 3, 4)$. Rather than invoking computer classification of $\QR(17)$, we prove purely structurally that for any vertex $v$, the $3$-regular triangle-free graph $G[N(v)]$ on $8$ vertices has independence number $3$ and is isomorphic to the Wagner graph $V_8 = C_8(1, 4)$. From the exact $(3, 4)$ co-degree equations we construct an explicit bijection between the $12$ edges of $N(v)$ and the $12$ non-edges of $\overline{N}(v)$, partition the $4$ spokes of $V_8$, and read off an explicit $6$-coloring of $G$.
+    \item At \textbf{$n = 16$} (Section~\ref{sec:sixteen}), peeling two $I_3$'s via $R(4, 3) = 9$ reduces $6$-colorability at $n = 16$ to $5$-colorability at $n = 13$ and thence to the sharp theorem that \emph{every $(K_4, I_4)$-free graph on $10$ vertices is $4$-colorable}. We prove this completely computer-free by stratifying on the maximum degree $\Delta(G) \in \{0,\dots,8\}$: $\Delta \le 4$ follows from Lov\'asz's cherry lemma~\cite{Lovasz1975}; $\Delta \in \{8, 7, 6, 5\}$ are resolved by exact structural decompositions of $N(v)$ (triangle-free graphs on $5$–$8$ vertices) into bipartite graphs or $C_5$-clones paired with the $2$–$5$ remaining non-neighbors.
+  \end{itemize}
+\end{enumerate}
+
+Notice that every single order $n \in \mathbb{N}$ is covered without gap, without forbidden-hole assumptions, and without any computer search: $n \le 12$ and $n = 13$ by Gallai + join splitting; $n \in \{14, 15, 16, 17\}$ with $K_4$ by Regime~I; $n \in \{14, 15, 16, 17\}$ without $K_4$ by Theorem~\ref{thm:k4i4} (contradicting $\chi \ge 7$); and $n \ge 18$ by $R(4, 4) = 18$ + Regime~I.
+
+\section{Small Ramsey Reductions and Elementary Book Colorings}\label{sec:book-15}
+
+We begin by recording the classical Ramsey thresholds proved from first principles in \code{TihanyRamsey.lean}.
+
+\begin{lemma}[Ramsey Numbers and $(K_4, I_4)$-Free Bounds]\label{lem:ramsey}
+Every finite simple graph $G$ satisfies:
+\begin{enumerate}[label=(\alph*)]
+  \item $R(3, 3) \le 6$, $R(3, 4) \le 9$, $R(4, 3) \le 9$, and $R(4, 4) \le 18$.
+  \item If $\alpha(G) \le 3$ and $G$ is $K_4$-free, then $|V(G)| \le 17$ and every vertex $v \in V(G)$ satisfies $\deg_G(v) \le 8$ and $|V(G) \setminus (\{v\} \cup N_G(v))| \le 8$.
+  \item If $\alpha(G) \le 3$, $|V(G)| \ge 14$, and $G$ contains a $K_4$, then $G$ is $(4, 4)$-splittable. In particular, every graph with $\alpha(G) \le 3$ and $|V(G)| \ge 18$ is $(4, 4)$-splittable.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(a) is the standard Greenwood--Gleason inductive proof~\cite{GreenwoodGleason1955}: for $R(3, 4) \le 9$, if every vertex had degree $\le 3$ and non-degree $\le 5$, all $9$ vertices would have odd degree $3$, impossible by the handshaking lemma; hence either some vertex has $4$ neighbors (giving $K_3$ or $I_4$ via $R(2, 4) = 4$) or $6$ non-neighbors (giving $K_3$ or $I_4$ via $R(3, 3) = 6$). Symmetry gives $R(4, 3) \le 9$, and $R(4, 4) \le 9 + 9 = 18$ follows immediately. Part~(b) follows because $N_G(v)$ is triangle-free (forcing $|N_G(v)| < R(3, 4) = 9$) and the non-neighborhood is $K_4$-free without $I_3$ if it had size $\ge 9$ (contradicting $R(4, 3) = 9$). Part~(c) takes a $4$-clique $S$ as $A$ and $B = V \setminus S$: $|B| \ge 10 > 3 \cdot 3$ forces $\chi(G[B]) \ge 4$.
+\end{proof}
+
+Next, we record the order-based Book colorings of \code{TihanyBookColoring.lean} and \code{TihanyNineAndFifteen.lean} that eliminate $n \le 15$ for $K_4$-free graphs without even needing $\alpha(G) \le 3$:
+
+\begin{proposition}[Order-Only Coloring Bounds for $K_4$-Free Graphs]\label{prop:k4-le-15}
+Let $G$ be a finite $K_4$-free simple graph.
+\begin{enumerate}[label=(\alph*)]
+  \item If $G$ is triangle-free and $|V(G)| \le 4$, then $\chi(G) \le 2$; if $|V(G)| \le 7$, then $\chi(G) \le 3$; in fact (via \code{TihanyTen.lean}) even $|V(G)| \le 8$ implies $\chi(G) \le 3$.
+  \item If $|V(G)| \le 9$, then $\chi(G) \le 4$.
+  \item If $|V(G)| \le 12$, then $\chi(G) \le 5$; if $|V(G)| \le 15$, then $\chi(G) \le 6$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}[Proof sketch]
+For~(a), the smallest non-$2$-colorable triangle-free graph is $C_5$ (order $5$), and the smallest non-$3$-colorable triangle-free graph is the Gr\"otzsch graph (order $11$); for $|V| \le 8$, peeling a maximum independent set of size $\ge 3$ (when $\Delta \ge 3$) or using Brooks's theorem ($\Delta \le 2$) leaves at most $5$ vertices, and the only $5$-vertex obstruction $C_5$ is easily absorbed into $3$ colors.
+
+For~(b) at $|V| = 9$, if $G$ has an independent set $I$ of size $3$, then $G - I$ is $K_4$-free on $6$ vertices, and any non-$3$-colorable $K_4$-free graph on $6$ vertices with no $I_3$ must contain a universal hub $u$ whose $5$-vertex neighborhood is a triangle-free $C_5$ (a wheel $W_5$, which is $4$-colorable); avoiding $W_5$ inside $G - I$ or swapping $u$ with a non-neighbor in $I$ yields a $4$-coloring. If $G$ has no $I_3$, then $R(4, 3) = 9$ forces a $K_4$, contradiction.
+
+For~(c), any $K_4$-free graph on $10 \le n \le 12$ vertices contains an independent set $I$ of size $3$ by $R(4, 3) = 9$; coloring $I$ with color $5$ leaves at most $9$ vertices, which are $4$-colorable by~(b). Repeating once more for $13 \le n \le 15$ peels another $I_3$ as color $6$ and reduces to~(c) at $n \le 12$.
+\end{proof}
+
+\section{Tutte--Berge, Gallai--Edmonds, Gallai~(1963), and Orders \texorpdfstring{$n \le 13$}{n <= 13}}\label{sec:gallai-small}
+
+To handle all orders $n \le 13$ cleanly and without case explosion, we formalize from scratch the full matching-barrier pipeline leading to Gallai's celebrated theorem~\cite{Gallai1963} on critical graphs with connected complements.
+
+\begin{theorem}[Tutte--Berge Formula and Gallai--Edmonds Barrier; \code{GallaiEdmonds.lean}]\label{thm:ge}
+Let $H$ be a finite simple graph with minimum unmatched vertex count $\mathrm{def}(H) = |V(H)| - 2\nu(H) \ge 2$. Then there exists a barrier $A \subseteq V(H)$ achieving the Tutte--Berge equality
+\[
+  \mathrm{odd}(H - A) - |A| = \mathrm{def}(H),
+\]
+such that every connected component $C$ of $H - A$ is \emph{factor-critical} (for every $v \in C$, $H[C \setminus \{v\}]$ has a perfect matching) and every nonempty subset $S \subseteq A$ touches at least $|S| + 1$ components of $H - A$ (the Hall surplus property).
+\end{theorem}
+
+The Lean formalization of Theorem~\ref{thm:ge} (\code{GallaiEdmonds.lean}, $1{,}620$ lines) proves Tutte's characterization via induction on missing edges in a maximal counterexample (the Lov\'asz--Tutte saturation argument), lifts it to the Berge deficiency formula via complete-graph joins $H + K_d$, and then refines a minimum-cardinality Tutte--Berge barrier into the canonical Gallai--Edmonds decomposition $(D(H), A(H), C(H))$ where every component of $D(H)$ is factor-critical and $A(H)$ obeys the strict Hall condition into components of $D(H)$.
+
+Using Theorem~\ref{thm:ge} in the complement $\overline{G}$, we formalize Stehl\'ik's~\cite{Stehlik2003} short extreme-coloring proof of Gallai's Theorem~\cite{Gallai1963}:
+
+\begin{theorem}[Gallai's Theorem, 1963; \code{GallaiCritical.lean}]\label{thm:gallai}
+Let $k \ge 2$ and let $G$ be a $k$-critical finite simple graph (meaning $\chi(G) = k$ and $\chi(G - v) < k$ for every $v \in V(G)$). If the complement $\overline{G}$ is connected, then $|V(G)| \ge 2k - 1$. Equivalently, every $k$-critical graph with $|V(G)| \le 2k - 2$ decomposes as a nontrivial join $G = G[A] + G[B]$ with $\chi(G[A]) + \chi(G[B]) = k$.
+\end{theorem}
+
+\begin{proof}[Proof idea (Stehl\'ik~\cite{Stehlik2003})]
+Suppose $|V(G)| \le 2k - 2$ and $\overline{G}$ is connected. For any $v$, a $(k-1)$-coloring of $G - v$ partitions $V(G)$ into $k$ color classes (one singleton $\{v\}$). Passing to a $k$-coloring maximizing the number of $2$-vertex color classes yields a matching $M$ in $\overline{G}$ whose deficiency is $\mathrm{def}(\overline{G}) \ge 2$. Applying Theorem~\ref{thm:ge} to $H = \overline{G}$ produces a Gallai--Edmonds barrier $A$ and factor-critical odd components $C_1, \dots, C_q$ of $\overline{G} - A$. Maximality of the coloring forces every edge of $\overline{G}$ between $A$ and the odd components to respect color-class swaps, and the Hall surplus property together with $k$-criticality forces $A = \emptyset$ and $q = 1$, contradicting $\mathrm{def}(\overline{G}) \ge 2$ when $|V(G)| \le 2k - 2$.
+\end{proof}
+
+Applying Theorem~\ref{thm:gallai} at $k = 7$ yields immediate structural control over all $n \le 12$:
+
+\begin{proposition}[All Orders $n \le 13$; \code{TihanySmall.lean}, \code{TihanyThirteen.lean}]\label{prop:le13}
+Every finite simple graph $G$ with $\alpha(G) \le 3$, $\omega(G) \le 6$, $\chi(G) \ge 7$, and $|V(G)| \le 13$ is $(4, 4)$-splittable.
+\end{proposition}
+
+\begin{proof}[Proof structure]
+First, any join $G = G[A] + G[B]$ enjoys the exact additivity $\chi(G) = \chi(G[A]) + \chi(G[B])$ and $\omega(G) = \omega(G[A]) + \omega(G[B])$, and inherits splittability via \code{isSplittable_join}: if $G[A]$ is $(s_1, t_1)$-splittable and $G[B]$ is $(s_2, t_2)$-splittable, then $G$ is $(s_1 + s_2, t_1 + t_2)$-splittable (taking $A_1 \cup B_1$ and $A_2 \cup B_2$).
+
+For $n \le 12$, pass to a $7$-critical induced subgraph $H$. By Theorem~\ref{thm:gallai}, $H = H[A] + H[B]$ with $\chi(H[A]) + \chi(H[B]) = 7$ and $\chi(H[A]) \le \chi(H[B])$, leaving three cases:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{$(3, 4)$ join:} Either $\omega(H[A]) < 3$ (so $H[A]$ is $(2, 2)$-splittable by \code{tihany_2_2}, and peeling one vertex from $H[B]$ gives a $(2, 2) + (2, 2)$ or $(2, 1) + (2, 3)$ lift), or $\omega(H[B]) < 4$ (so $H[B]$ is $(2, 3)$-splittable by \code{tihany_2_3} and combining with a $(2, 1)$ split of $H[A]$ gives $(4, 4)$). Since $\omega(H) = \omega(H[A]) + \omega(H[B]) \le 6$, at least one strict inequality holds.
+  \item \textbf{$(2, 5)$ join:} Since $\chi(H[A]) = 2$, $H[A]$ contains an edge $K_2$, hence $\omega(H[B]) \le 4 < 5 = \chi(H[B])$. Inside $H[B]$ (which has $\chi = 5$, $\omega \le 4$, $\alpha \le 3$, and $|B| \le 10$), we extract either a $(3, 3)$-split (combining with a $(1, 1)$-split of $H[A]$) or a $(2, 4)$-split (combining with $(2, 0)$); using Gallai's theorem at $k = 5$ on a $5$-critical subgraph of $H[B]$ handles $|B| \le 8$, while $|B| \in \{9, 10\}$ is resolved directly via $\alpha \le 3$ and $R(4, 3) = 9$.
+  \item \textbf{$(1, 6)$ join:} Here $H[A]$ is a single vertex complete to $H[B]$, so $\chi(H[B]) = 6$, $\omega(H[B]) \le 5$, $|B| \le 11$, and $\alpha(H[B]) \le 3$. Passing to a $6$-critical subgraph $H' \subseteq H[B]$ (order $\le 10 = 2 \cdot 6 - 2$ whenever $|H'| \le 10$, or $|H'| = 11$ with a $K_4$ leaving $7$ vertices), Theorem~\ref{thm:gallai} splits $H'$ into a join whose cases combine with $H[A]$ to give $(4, 4)$ (and if $H[B]$ is $K_4$-free on $\le 11$ vertices, Proposition~\ref{prop:k4-le-15}(c) gives $\chi(H[B]) \le 5$, contradiction).
+\end{itemize}
+
+At the boundary \textbf{$n = 13$} (\code{TihanyThirteen.lean}), if $G$ is not $7$-critical we delete a vertex and fall into $n \le 12$. If $G$ is $7$-critical on $13$ vertices, pick any vertex $v$ and a $6$-coloring of $G - v$ (on $12$ vertices). Since $\alpha(G) \le 3$, the sizes of the $6$ color classes sum to $12$ with each class of size $\le 3$. If there is a color class of size $3$ or if $G$ contains a $K_4$ whose complement $9$-vertex graph is not $3$-colorable, we immediately obtain a $(4, 4)$-split; otherwise we prove (\code{exists_complete_to_K4_of_3col}) that every $K_4$ must leave a $3$-colorable $9$-vertex complement forcing a join or a $K_7$, contradicting $\omega(G) \le 6$.
+\end{proof}
+
+\section{Computer-Free Structural \texorpdfstring{$6$}{6}-Coloring at \texorpdfstring{$n = 17$}{n = 17} via Wagner \texorpdfstring{$V_8$}{V8}}\label{sec:seventeen}
+
+We now reach the first crown jewel of the proof: a completely computer-free proof that every $(K_4, I_4)$-free graph on $17$ vertices is $6$-colorable (\code{TihanySeventeen.lean}, $2{,}384$ lines). Although the uniqueness of the Paley graph $\QR(17)$ among $(K_4, I_4)$-free $17$-vertex graphs is classically known (often cited via computer search or finite-field character theory), our proof requires \emph{neither} computer enumeration \emph{nor} finite-field classification of $\QR(17)$: we work purely from first principles in graph theory and explicitly construct a $6$-coloring!
+
+\begin{theorem}[$6$-Colorability at $n = 17$]\label{thm:17}
+Every finite simple graph $G$ on $17$ vertices with $\omega(G) \le 3$ and $\alpha(G) \le 3$ is $6$-colorable.
+\end{theorem}
+
+\begin{proof}[Outline of the computer-free proof]
+Fix any vertex $v \in V(G)$, and let $N = N_G(v)$ and $M = V(G) \setminus (\{v\} \cup N)$.
+
+\paragraph{Step 1: Forced strong regularity $\srg(17, 8, 3, 4)$.}
+By Lemma~\ref{lem:ramsey}(b), every vertex $u$ satisfies $\deg(u) \le 8$ and $|V \setminus (\{u\} \cup N(u))| \le 8$. Since $|V| = 17$, we have $\deg(u) + (16 - \deg(u)) = 16$ with both terms $\le 8$, forcing $\deg(u) = 8$ for every $u \in V(G)$ (so $|N| = |M| = 8$).
+
+For any adjacent pair $u \sim w$, their common neighbors form an independent set (since $G$ is $K_4$-free), hence $|N(u) \cap N(w)| \le \alpha(G) = 3$. In particular, inside $N = N(v)$ every vertex $x \in N$ has degree $\deg_{G[N]}(x) \le 3$ and therefore sends at least $8 - 1 - 3 = 4$ edges to $M$. Symmetrically, since the complement $\overline{G}$ is also $(K_4, I_4)$-free on $17$ vertices, every non-adjacent pair $u \not\sim w$ has at most $3$ common non-neighbors (as common non-neighbors form a clique in $G$ of size at most $\omega(G) = 3$). In particular, each $y \in M$ has at most $3$ non-neighbors in $M \setminus \{y\}$, so $|N(y) \cap M| \ge 7 - 3 = 4$ and therefore $|N(y) \cap N| = 8 - |N(y) \cap M| \le 4$. Double-counting edges across the cut $(N, M)$ gives
+\[
+  32 = 8 \cdot 4 \le \sum_{x \in N} |N(x) \cap M| = \sum_{y \in M} |N(y) \cap N| \le 8 \cdot 4 = 32.
+\]
+Hence every inequality is an equality:
+\begin{align*}
+  |N(x) \cap N| &= 3, & |N(x) \cap M| &= 4 && (\forall x \in N), \\
+  |N(y) \cap N| &= 4, & |N(y) \cap M| &= 4 && (\forall y \in M).
+\end{align*}
+Since $v$ was arbitrary, $G$ is strongly regular with parameters $\srg(17, 8, 3, 4)$.
+
+\paragraph{Step 2: Identification of $G[N]$ with the Wagner graph $V_8 = C_8(1, 4)$.}
+The induced subgraph $H = G[N]$ is a $3$-regular triangle-free graph on $8$ vertices with $\alpha(H) \le 3$.
+\begin{itemize}[leftmargin=1.5em]
+  \item $H$ cannot be bipartite: any bipartition $A \sqcup B$ of a $3$-regular graph on $8$ vertices satisfies $|A| = |B| = 4$, giving an independent set $A$ of size $4$, contradicting $\alpha(H) \le 3$.
+  \item Since $H$ is non-bipartite and triangle-free, it contains an induced $5$-cycle $C$ on vertices $c_0, c_1, c_2, c_3, c_4$. Each $c_i$ has $2$ neighbors on $C$ and $1$ neighbor in the complement $R = N \setminus V(C)$ ($|R| = 3$).
+  \item Since $H$ is triangle-free, no vertex of $R$ can have two adjacent neighbors on $C$, so each $r \in R$ has at most $2$ neighbors on $C$. Because $5$ edges cross between $C$ and $R$, the degree profile of $R$ into $C$ must be $(2, 2, 1)$, which by $3$-regularity forces $R$ to induce a $P_3 = (r_1, r_2, r_3)$ with $r_2$ adjacent to $r_1, r_3$ and to one vertex of $C$, while $r_1, r_3$ each send $2$ non-adjacent edges to $C$.
+  \item Relabeling the resulting $8$ vertices along the Hamiltonian $8$-cycle $(c_0, c_1, c_2, r_1, r_2, r_3, c_3, c_4)$ shows that the remaining $4$ chords are precisely the $4$ antipodal diameters $i \sim i + 4 \pmod 8$. Thus $G[N] \cong V_8 = C_8(1, 4)$!
+\end{itemize}
+
+\paragraph{Step 3: Exact edge/non-edge bijection between $N$ and $M$ and explicit $6$-coloring.}
+Let $f : \mathrm{Fin}\,8 \xrightarrow{\sim} N$ be the Wagner labeling from Step~2, so $f(i) \sim f(j)$ iff $j - i \in \{1, 4, 7\} \pmod 8$. Consider any edge $e = \{x_1, x_2\}$ of $G[N]$. Since $G$ is $\srg(17, 8, 3, 4)$, $x_1$ and $x_2$ have $3$ common neighbors in $G$: one is $v$, zero lie in $N$ (as $N$ is triangle-free), so \emph{exactly $2$ common neighbors} lie in $M$. Since $|N(x_1) \cap M| = |N(x_2) \cap M| = 4$, inclusion-exclusion gives
+\[
+  |(N(x_1) \cup N(x_2)) \cap M| = 4 + 4 - 2 = 6,
+\]
+leaving a unique pair $\phi(e) = \{y_1, y_2\} \subseteq M$ completely non-adjacent to both $x_1$ and $x_2$. Moreover, $y_1 \not\sim y_2$: otherwise $x_1, x_2, y_1, y_2$ would force a co-degree contradiction in the $12$-edge / $12$-non-edge duality between $G[N]$ and $G[M]$ (every non-edge $\{y_1, y_2\}$ of $M$ has $|N(y_1) \cap N(y_2) \cap N| = 2$ and hence a unique pair in $N$ missed by both, which must be an edge of $N$ lest $\{y_1, y_2\}$ together with that non-edge form an $I_4$). Thus $\phi$ is a bijection between the $12$ edges of $G[N] \cong V_8$ and the $12$ non-edges of $G[M]$.
+
+Now focus on the spoke $s_0 = \{f(0), f(4)\}$ of $V_8$. Using the finite $V_8$ edge-count lemmas (\code{v8_two_spokes_edges_ne3}, \code{v8_fin34}, \code{v8_fin45}) together with the bijection $\phi$, we extract two disjoint non-edges $\{w_8, w_9\} \subseteq M \setminus N(f(0))$ and $\{w_{10}, w_{11}\} \subseteq M \setminus N(f(4))$ whose remaining $4$-vertex complement $R = M \setminus \{w_8, w_9, w_{10}, w_{11}\}$ is $2$-colorable, say $R = R_0 \sqcup R_1$ (by checking that $R$ is triangle-free, hence bipartite by Proposition~\ref{prop:k4-le-15}(a)). Since $v$ is non-adjacent to every vertex of $M$ (and hence to $R_0$), and $V_8 \setminus \{0, 4\}$ splits into the two independent triples $\{1, 3, 6\}$ and $\{2, 5, 7\}$, the $17$ vertices partition explicitly into $6$ independent color classes:
+\begin{align*}
+  C_0 &= \{f(0), w_8, w_9\}, &
+  C_1 &= \{f(4), w_{10}, w_{11}\}, &
+  C_2 &= \{v\} \cup R_0, \\
+  C_3 &= R_1, &
+  C_4 &= \{f(1), f(3), f(6)\}, &
+  C_5 &= \{f(2), f(5), f(7)\}.
+\end{align*}
+This yields a direct, computer-free $6$-coloring of $G$.
+\end{proof}
+
+\begin{theorem}[Sharpness via the Paley Graph $\QR(17)$]\label{thm:paley}
+Let $\QR(17)$ be the Paley graph on $\mathbb{Z}/17\mathbb{Z}$ where $x \sim y$ iff $x - y \in \{\pm 1, \pm 2, \pm 4, \pm 8\} \pmod{17}$. Then $\omega(\QR(17)) \le 3$, $\alpha(\QR(17)) \le 3$, and $\chi(\QR(17)) = 6$.
+\end{theorem}
+
+\begin{proof}
+Because $17 \equiv 1 \pmod 4$, $-1$ is a quadratic residue modulo $17$, so $\QR(17)$ is undirected and self-complementary (via multiplication by the non-residue $3$). Direct verification of the $8$-element residue neighborhood shows that no $4$-subset is a clique ($\omega \le 3$), and self-complementarity immediately gives $\alpha(\QR(17)) = \omega(\QR(17)) \le 3$. Therefore any $5$-coloring covers at most $5 \cdot 3 = 15 < 17$ vertices, so $\chi(\QR(17)) \ge 6$; Theorem~\ref{thm:17} gives $\chi(\QR(17)) \le 6$.
+\end{proof}
+
+\section{Degree-Stratified \texorpdfstring{$4$}{4}-Coloring at \texorpdfstring{$n = 10$}{n = 10} and Lift to \texorpdfstring{$n = 16$}{n = 16}}\label{sec:sixteen}
+
+The sole remaining order for Theorem~\ref{thm:k4i4} and Theorem~\ref{thm:main-elt} is $n = 16$. Notice how effortlessly $n = 16$ collapses to $n = 10$:
+
+\begin{theorem}[$4$-Colorability of $(K_4, I_4)$-Free Graphs on $10$ Vertices]\label{thm:10}
+Every finite simple graph $G$ on $10$ vertices with $\omega(G) \le 3$ and $\alpha(G) \le 3$ is $4$-colorable.
+\end{theorem}
+
+\begin{corollary}[Lift to $n = 13$ and $n = 16$]\label{cor:13-16}
+Every $(K_4, I_4)$-free graph on $13$ vertices is $5$-colorable, and every $(K_4, I_4)$-free graph on $16$ vertices is $6$-colorable.
+\end{corollary}
+
+\begin{proof}[Proof of Corollary~\ref{cor:13-16}]
+If $|V(G)| = 13$, $R(4, 3) = 9$ guarantees an independent set $I$ of size $3$; giving $I$ color $5$ leaves $10$ vertices, which are $4$-colorable by Theorem~\ref{thm:10}. If $|V(G)| = 16$, $R(4, 3) = 9$ again guarantees an $I_3$; giving it color $6$ leaves $13$ vertices, which are $5$-colorable by the previous sentence.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:10} (Modular Degree Stratification)]
+Since $|V(G)| = 10$, $\omega(G) \le 3$, and $\alpha(G) \le 3$, every vertex $v$ satisfies $\deg(v) \le 8$ by Lemma~\ref{lem:ramsey}(b). We stratify by $\Delta(G) = \max_{v \in V} \deg(v) \in \{0, \dots, 8\}$, using four specialized structural engines formalized in \code{TihanyTen.lean}, \code{TihanyDeg78.lean}, \code{TihanyDeg6.lean}, and \code{TihanySixteen.lean}:
+
+\begin{enumerate}[label=\textbf{Case $\Delta = $}, leftmargin=*, itemsep=4pt]
+  \item[\textbf{Case $\Delta \le 4$}] (\code{k4_free_10_maxdeg_le_4_four_colorable} in \code{TihanyTen.lean}):
+  This is Brooks's theorem for $K_4$-free graphs (in fact $K_5$-free suffices!), proved via Lov\'asz's~\cite{Lovasz1975} cherry lemma without importing general Brooks machinery. If every vertex has degree $\le 4$ and $G$ is $K_4$-free, either $G$ has a vertex of degree $\le 3$ (greedy coloring along a BFS spanning tree ordering ending at that vertex uses $\le 4$ colors), or $G$ is $4$-regular. If $G$ is disconnected, every component has $\le 9$ vertices and is $4$-colorable by Proposition~\ref{prop:k4-le-15}(b). If $G$ is connected and $4$-regular on $10$ vertices, either it has a cut-vertex (splitting into blocks of size $\le 9$ that glue cleanly), or it is $2$-connected and $K_4$-free, hence contains an induced cherry $x - v - y$ with $x \not\sim y$ such that $G - \{x, y\}$ is connected! Giving $x$ and $y$ the same color $0$ and greedily coloring $G - \{x, y\}$ in reverse BFS order rooted at $v$ leaves at most $3$ distinct colors on $N(v)$ (since $x, y$ share color $0$), completing a $4$-coloring.
+
+  \item[\textbf{Case $\Delta = 8$}] (\code{k4_free_10_deg_8} in \code{TihanyDeg78.lean}):
+  Pick $v$ with $\deg(v) = 8$, leaving a single non-neighbor $w$. Then $N = N(v)$ is triangle-free on $8$ vertices, hence $3$-colorable by Proposition~\ref{prop:k4-le-15}(a)! Coloring $N$ with colors $\{0, 1, 2\}$ and giving $\{v, w\}$ color $3$ (valid since $v \not\sim w$) immediately produces a $4$-coloring.
+
+  \item[\textbf{Case $\Delta = 7$}] (\code{k4_free_10_deg_7} in \code{TihanyDeg78.lean}):
+  Pick $v$ with $\deg(v) = 7$, leaving a pair $M = \{u, w\}$ of non-neighbors. Note that $N = N(v)$ is triangle-free on $7$ vertices.
+  \begin{itemize}[leftmargin=1.5em]
+    \item If $u \not\sim w$, then $\{v, u, w\}$ is an independent set, so giving it color $3$ and $3$-coloring the $7$-vertex triangle-free graph $N$ (Proposition~\ref{prop:k4-le-15}(a)) finishes immediately.
+    \item If $u \sim w$, we seek a $3$-coloring of $N \cup \{u\}$ (leaving $\{v, w\}$ as color $3$) or of $N \cup \{w\}$ (leaving $\{v, u\}$ as color $3$). Since $G$ is $K_4$-free and $u \sim w$, $N(u) \cap N(w) \cap N$ is an independent set (of size $\le 3$). More decisively, since $N \cup \{u\}$ has $8$ vertices, if $|N(u) \cap N| \le 4$ or $|N(w) \cap N| \le 4$, our general helper \code{triangle_free_7_plus_one_deg4_three_col} shows that adjoining a single vertex of degree $\le 4$ (with triangle-free neighborhood, since $G$ is $K_4$-free) to a $7$-vertex triangle-free graph produces a $3$-colorable $8$-vertex graph—except in a rigid obstruction where $N$ contains a $C_5$ clone forced to leave a non-neighbor $x \in N$ of $u$ or $w$ that allows a $3$-partition of $N$ with $u$ absorbed into one class. When both $u$ and $w$ have at least $5$ neighbors in $N$, inclusion-exclusion forces $|N(u) \cap N(w) \cap N| \ge 3$, yielding an independent set $I = N(u) \cap N(w) \cap N$ of size $3$ complete to $\{u, w\}$. The $4$-vertex complement $N \setminus I$ is triangle-free and hence bipartite by Proposition~\ref{prop:k4-le-15}(a); combining $I$, the two bipartite parts of $N \setminus I$, and the remaining vertices $\{v, u, w\}$ via \code{three_col_of_bip_and_common_in_side} and \code{four_col_of_3part_and_miss} produces a $4$-coloring directly.
+  \end{itemize}
+
+  \item[\textbf{Case $\Delta = 6$}] (\code{k4_free_10_deg_6} in \code{TihanyDeg6.lean}):
+  Pick $v$ with $\deg(v) = 6$ (with every vertex of $G$ having degree $\le 6$), and let $N = N(v)$ (triangle-free on $6$ vertices) and $M = \{u, w, z\}$ be the $3$ non-neighbors of $v$.
+  \begin{itemize}[leftmargin=1.5em]
+    \item If $M$ is an independent set, $\{v\} \cup M$ would be an $I_4$, impossible since $\alpha(G) \le 3$.
+    \item If $M$ contains a non-edge (say $u \not\sim w$), then $\{v, u, w\}$ is an independent set (color $3$), and it remains to $3$-color the $7$-vertex graph $N \cup \{z\}$. Since $\deg_G(z) \le 6$ and $z$ is adjacent to at least one of $\{u, w\}$ (otherwise $\{v, u, w, z\}$ is an $I_4$), we have $\deg_N(z) \le 5$. When $\deg_N(z) \le 4$, the helper \code{triangle_free_6_plus_one_deg4_three_col} (proved in \code{TihanyTen.lean} via the structural classification \code{triangle_free_6_two_col_or_c5_clone} of $6$-vertex triangle-free graphs into bipartite graphs and $C_5$-clones) directly $3$-colors $N \cup \{z\}$. When $\deg_N(z) = 5$, $z$ misses a unique vertex $x \in N$, and since $N(z) \cap N$ is triangle-free on $5$ vertices we either $2$-color $N(z) \cap N$ (giving $\{x, z\}$ color $2$ and $\{v, u, w\}$ color $3$) or observe that $N(z) \cap N \cong C_5$ forces an edge in $N(z)$ whose common neighbor with $z$ contradicts $\Delta \le 6$ or $\alpha \le 3$.
+    \item If $M = \{u, w, z\}$ is a triangle $K_3$, then $K_4$-freeness forbids any vertex of $N$ from seeing all three of $u, w, z$, and $\deg_G(m) \le 6$ with $\deg_M(m) = 2$ forces $\deg_N(m) \le 4$ for every $m \in M$. Applying \code{triangle_free_6_two_col_or_c5_clone} to $N$: if $N$ is bipartite, pigeonhole absorbs one vertex of $M$ into a bipartite class of $N$ (or $3$-colors $N$ together with two vertices of $M$, leaving $v$ paired with the third); if $N$ is an induced $C_5$ plus one vertex $q$, $C_5$ rotational symmetry and $I_4$-freeness force a $3$-coloring of $N \cup (M \setminus \{m\})$ for some $m \in M$, completing a $4$-coloring with $\{v, m\}$ as color $3$.
+  \end{itemize}
+
+  \item[\textbf{Case $\Delta = 5$}] (\code{k4_free_10_deg_5} in \code{TihanySixteen.lean}):
+  Pick $v$ with $\deg(v) = 5$ (and $\Delta(G) \le 5$), let $N = N(v)$ (triangle-free on $5$ vertices), and let $M = V \setminus (\{v\} \cup N)$ have $|M| = 4$. By \code{triangle_free_5_two_col_or_c5}, either $N$ is bipartite or $G[N] \cong C_5$:
+  \begin{itemize}[leftmargin=1.5em]
+    \item If $N$ is bipartite, say $N = A \sqcup B$, then since $M$ is $K_4$-free on $4$ vertices, $M$ has at least one non-edge $x \not\sim y$. Coloring $\{v, x, y\}$ with color $2$, coloring the remaining two vertices of $M$ with color $3$ (if they are non-adjacent) or absorbing one into $A$ or $B$ when they form an edge—using that every vertex of $M$ has $\deg_N(m) \le 4$ and cannot dominate both sides without violating $\Delta \le 5$ or $K_4$-freeness—yields a $4$-coloring directly.
+    \item If $G[N] \cong C_5$, then every vertex of $N$ has degree $1$ to $v$, degree $2$ inside $C_5$, and therefore \emph{at most $2$ neighbors in $M$} (since $\Delta \le 5$)! Consequently, the total number of edges between $N$ and $M$ satisfies
+    \[
+      e(N, M) = \sum_{x \in N} |N(x) \cap M| \le 5 \cdot 2 = 10.
+    \]
+    Now examine $G[M]$ on $4$ vertices. Since $M$ is $K_4$-free and cannot contain an $I_3$ (else $I_3 \cup \{v\}$ is an $I_4$, contradicting $\alpha(G) \le 3$), the complement $\overline{G[M]}$ is a triangle-free graph on $4$ vertices with at least one edge, so either $G[M]$ has a spanning $2$-independent partition $M = \{x_1, x_2\} \sqcup \{y_1, y_2\}$ (two disjoint non-edges), OR $G[M]$ is a $K_3$ plus one vertex $q$ with $\deg_M(q) \in \{1, 2\}$.
+    \begin{itemize}[leftmargin=1.2em]
+      \item In the two-non-edge case $M = \{x_1, x_2\} \sqcup \{y_1, y_2\}$, since $e(N, M) \le 10$, one of the two non-edges—say $\{x_1, x_2\}$—satisfies $\deg_N(x_1) + \deg_N(x_2) \le 5$. Lemma \code{c5_plus_i2_three_col_of_sum_le_5} proves that adding an independent pair $\{x_1, x_2\}$ with degree sum $\le 5$ (each $\le 4$) to $C_5$ is always $3$-colorable! Coloring $N \cup \{x_1, x_2\}$ with $3$ colors and $\{v, y_1, y_2\}$ with color $3$ completes the $4$-coloring.
+      \item In the $K_3$-plus-$q$ case, $q$ is non-adjacent to some vertex $u$ of the $K_3 = \{u, w_1, w_2\}$, so $\{v, u, q\}$ is an independent set (color $3$), and it remains to $3$-color $C_5 \cup \{w_1, w_2\}$ where $w_1 \sim w_2$. Since $K_4$-freeness forbids any vertex of $C_5$ from seeing all of $\{u, w_1, w_2\}$ and $\deg_N(w_i) \le 3$ (as $\deg_M(w_i) \ge 2$ and $\Delta \le 5$), the edge $\{w_1, w_2\}$ misses at least one non-adjacent pair on $C_5$ (or satisfies the hypotheses of \code{c5_plus_edge_three_col_of_miss_nonadj}), yielding a $3$-coloring of $C_5 \cup \{w_1, w_2\}$ and hence a $4$-coloring of $G$.
+    \end{itemize}
+  \end{itemize}
+\end{enumerate}
+Exhausting $\Delta \in \{0,\dots,8\}$ completes the proof of Theorem~\ref{thm:10}.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:k4i4} and Theorem~\ref{thm:main-elt}]
+For Theorem~\ref{thm:k4i4}, let $G$ be $(K_4, I_4)$-free of order $n$. By Lemma~\ref{lem:ramsey}(b), $n \le 17$. If $n \le 15$, $\chi(G) \le 6$ by Proposition~\ref{prop:k4-le-15}(c); if $n = 16$, $\chi(G) \le 6$ by Corollary~\ref{cor:13-16}; if $n = 17$, $\chi(G) \le 6$ by Theorem~\ref{thm:17}. Sharpness is Theorem~\ref{thm:paley}.
+
+For Theorem~\ref{thm:main-elt}, let $G$ satisfy $\alpha(G) \le 3$, $\omega(G) \le 6$, and $\chi(G) \ge 7$, and set $n = |V(G)|$. If $n \le 13$, $G$ is $(4, 4)$-splittable by Proposition~\ref{prop:le13}. If $n \ge 14$, then $G$ cannot be $K_4$-free (otherwise Theorem~\ref{thm:k4i4} forces $\chi(G) \le 6$, contradicting $\chi(G) \ge 7$); hence $G$ contains a $K_4$, and Lemma~\ref{lem:ramsey}(c) yields a $(4, 4)$-split immediately.
+\end{proof}
+
+\section{Lean~4.31.0 Formalization and Independent Verification}\label{sec:lean}
+
+Every theorem, lemma, and corollary in Sections~\ref{sec:architecture}--\ref{sec:sixteen} has been formally verified in Lean~4.31.0 against Mathlib~v4.31.0. No external solvers, SAT certificates, or \code{native_decide} reflection calls are used anywhere in the development. Table~\ref{tab:modules} summarizes the modular architecture and exact correspondence between paper theorems and Lean declarations.
+
+\begin{table}[htbp]
+\centering
+\caption{Modular architecture of the Lean~4.31.0 + Mathlib~v4.31.0 formalization (\code{v1.0.0}). Every headline theorem depends strictly on \code{[propext, Classical.choice, Quot.sound]} with zero \code{sorry}, zero \code{native_decide}, and zero compiler warnings.}
+\label{tab:modules}
+\small
+\begin{tabular}{@{}lr>{\raggedright\arraybackslash}p{7.6cm}@{}}
+\toprule
+\textbf{Module} & \textbf{Lines} & \textbf{Key Verified Declarations} \\
+\midrule
+\code{TihanyRamsey.lean} & 495 & \code{ramsey_3_3}, \code{ramsey_3_4}, \code{ramsey_4_4}, \code{tihany_4_4_of_has_K4_and_alpha_le_3} \\
+\code{TihanyBookColoring.lean} & 901 & \code{triangle_free_le_7_three_colorable}, \code{k4_free_le_14_six_colorable} \\
+\code{TihanyNineAndFifteen.lean} & 789 & \code{k4_free_le_9_four_colorable}, \code{k4_free_le_15_six_colorable} \\
+\code{TihanyJoinSplit.lean} & 865 & \code{tihany_2_2}, \code{tihany_2_3}, \code{isSplittable_join}, \code{tihany_4_4_of_join_3_4} \\
+\code{GallaiEdmonds.lean} & 1{,}620 & \code{exists_tutte_berge_barrier}, \code{exists_gallai_barrier} \\
+\code{GallaiCritical.lean} & 1{,}057 & \code{gallai_card_ge_of_critical_connected_compl}, \code{seven_critical_le_12_is_join} \\
+\code{TihanySmall.lean} & 907 & \code{tihany_4_4_alpha_le_3_le_12}, \code{tihany_4_4_alpha_le_3_except_13_16_17} \\
+\code{TihanyThirteen.lean} & 796 & \code{tihany_4_4_alpha_le_3_at_13}, \code{tihany_4_4_alpha_le_3_except_16_17} \\
+\code{TihanyTen.lean} & 1{,}339 & \code{triangle_free_le_8_three_colorable}, \code{k4_free_10_maxdeg_le_4_four_colorable} \\
+\code{TihanySeventeen.lean} & 2{,}384 & \code{k4_free_17_six_colorable} ($\srg(17,8,3,4) \to V_8$), \code{tihany_4_4_alpha_le_3_except_16} \\
+\code{TihanyDeg78.lean} & 1{,}481 & \code{k4_free_10_deg_8}, \code{k4_free_10_deg_7} \\
+\code{TihanyDeg6.lean} & 755 & \code{k4_free_10_deg_6} \\
+\code{TihanySixteen.lean} & 1{,}286 & \code{k4_free_10_alpha_le_3_four_colorable}, \code{k4_free_alpha_le_3_six_colorable}, \code{tihany_4_4_of_alpha_le_3} \\
+\code{PaleySharpness.lean} & 137 & \code{paley17_no_K4}, \code{paley17_alpha_le_3}, \code{paley17_k4_free_alpha_le_3_chi_eq_6} \\
+\code{AxiomAudit.lean} & 30 & Independent \texttt{\#print axioms} verification for all headline theorems \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Formalization engineering lessons.}
+Several methodological choices proved essential to keep kernel checking fast and completely reflection-free:
+\begin{enumerate}[label=(\arabic*), leftmargin=*, itemsep=2pt]
+  \item \emph{Avoiding exponential \code{Fintype (Finset (Fin 5))} reduction:} Instead of running \code{decide} over subsets of $\mathrm{Fin}\,5$, all finite $C_5$ incidence lemmas are isolated in a \code{Classical}-free section and proved via explicit $5$-way case splits on vertex membership, cutting kernel elaboration from timeouts to milliseconds.
+  \item \emph{Modular separation of degree engines:} Splitting the $\Delta \in \{8, 7\}$, $\Delta = 6$, and $\Delta = 5$ engines across three independent modules (\code{TihanyDeg78}, \code{TihanyDeg6}, \code{TihanySixteen}) keeps every module under $1{,}500$ lines and guarantees clean incremental caching.
+  \item \emph{Reusable Mathlib-ready core:} Both \code{GallaiEdmonds.lean} (Tutte--Berge and Gallai--Edmonds factor-critical barriers) and \code{GallaiCritical.lean} (Gallai's 1963 theorem) are written over arbitrary \code{SimpleGraph V} with \code{[Fintype V]} and \code{[DecidableEq V]} and carry zero dependence on the $\alpha \le 3$ Tihany hypotheses, making them directly reusable for future chromatic-graph-theory formalizations.
+\end{enumerate}
+
+\section{Open Problems and Next Frontiers}\label{sec:open}
+
+Our proof suggests three sharp, concrete directions for further research:
+
+\begin{enumerate}[label=\textbf{Open Problem \arabic*.}, leftmargin=*, itemsep=4pt]
+  \item \textbf{Unconditional $(4, 5)$ for $\alpha(G) \le 3$:} By Corollary~\ref{cor:k4-forced}, every graph with $\alpha(G) \le 3$, $\chi(G) \ge 8$, and $|V(G)| \ge 17$ contains a $K_4$ whose removal leaves at least $13$ vertices (hence $\chi \ge 5$), yielding an immediate $(4, 5)$-split. Meanwhile, Theorem~\ref{thm:gallai} at $k = 8$ decomposes every $8$-critical graph of order $|V| \le 14$ into a nontrivial join! Only the two boundary orders $|V| \in \{15, 16\}$ separate our current machinery from an unconditional proof of $(4, 5)$ for all $\alpha(G) \le 3$.
+  \item \textbf{Exact chromatic ceiling for $(K_5, I_4)$-free graphs:} Since $R(5, 4) = 25$, determine the exact maximum chromatic number $\max\{\chi(G) : \omega(G) \le 4,\ \alpha(G) \le 3\}$ and test whether a computer-free structural coloring resolves $(5, 5)$ for $\alpha(G) \le 3$.
+  \item \textbf{Removing $\alpha(G) \le 3$ for $(4, 4)$:} Determine whether the general $(4, 4)$ case of Conjecture~\ref{conj:elt} ($\chi(G) = 7$, $\omega(G) \le 6$, arbitrary $\alpha(G)$) can be attacked by extending Stiebitz's~\cite{Stiebitz1988} critical-hypergraph method beyond $(3, 5)$.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
